@@ -126,9 +126,10 @@ class ParameterBridge(Node):
 
         response = future.result()
         if not response.values or response.values[0].type != Parameter.Type.BOOL.value:
-            self.get_logger().info(
+            self.get_logger().warning(
                 f"No 'is_configured' parameter found for {self.target_node}. "
-                "Check if firmware updates are available.",
+                "Check if there is a newer version of the firmware available.",
+                once=True,
             )
             return False
 
