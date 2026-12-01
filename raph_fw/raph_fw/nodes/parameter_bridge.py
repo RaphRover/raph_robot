@@ -18,14 +18,23 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
-from raph_interfaces.srv import ApplyTfFramePrefix
+import json
+from pathlib import Path
+
+from ament_index_python.packages import get_package_share_directory
+from raph_interfaces.srv import ApplyTfFramePrefix, GetControllerInfo
 from rcl_interfaces.msg import ParameterDescriptor
 from rcl_interfaces.srv import GetParameters, SetParameters
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from rclpy.client import Client
 from rclpy.node import Node
 from rclpy.parameter import Parameter
+from rclpy.service import Service
 from rclpy.task import Future
+from rclpy.timer import Timer
+from std_srvs.srv import Trigger
+
+from raph_fw.versions import get_firmware_version
 
 WAIT_TIMEOUT = 2.0
 
@@ -33,12 +42,19 @@ WAIT_TIMEOUT = 2.0
 class ParameterBridge(Node):
     """Node that loads parameter overrides and forwards them to the controller node."""
 
+    packaged_fw_version: str
+    firmware_status_path: str
     target_node: str
     apply_tf_frame_prefix_client: Client
     get_parameters_client: Client
+    controller_info_client: Client
     set_parameters_client: Client
     tf_frame_prefix: str
     params_to_set: dict[str, Parameter]
+    get_fw_update_available_srv: Service
+    is_fw_update_available: bool
+    startup_config_timer: Timer
+    is_configured_timer: Timer
     service_cb_group: MutuallyExclusiveCallbackGroup
     cancel_timer_cb_group: MutuallyExclusiveCallbackGroup
 
@@ -46,6 +62,20 @@ class ParameterBridge(Node):
         """Create and initialize the controller parameter bridge node."""
         super().__init__("controller_parameter_bridge")
 
+        packaged_fw_path = (
+            Path(get_package_share_directory("raph_fw"))
+            / "data"
+            / "firmware"
+            / "raphcore_firmware_latest.bin"
+        )
+
+        self.packaged_fw_version = get_firmware_version(packaged_fw_path)
+
+        self.declare_parameter(
+            "firmware_status_path",
+            "/var/lib/raph/firmware-update/status.json",
+            ParameterDescriptor(read_only=True),
+        )
         self.declare_parameter(
             "target_node_name",
             "controller",
@@ -58,6 +88,7 @@ class ParameterBridge(Node):
             ParameterDescriptor(read_only=True),
         )
 
+        self.firmware_status_path = self.get_parameter("firmware_status_path").value
         self.target_node = self.get_parameter("target_node_name").value.strip("/")
         self.service_cb_group = MutuallyExclusiveCallbackGroup()
         self.cancel_timer_cb_group = MutuallyExclusiveCallbackGroup()
@@ -75,6 +106,12 @@ class ParameterBridge(Node):
             callback_group=self.service_cb_group,
         )
 
+        self.controller_info_client = self.create_client(
+            GetControllerInfo,
+            "controller/get_controller_info",
+            callback_group=self.service_cb_group,
+        )
+
         self.set_parameters_client = self.create_client(
             SetParameters,
             f"{self.target_node}/set_parameters",
@@ -82,6 +119,13 @@ class ParameterBridge(Node):
         )
         self.params_to_set: dict[str, Parameter] = self._parse_overrides_file()
         self.params_to_set["is_configured"] = Parameter("is_configured", value=True)
+
+        self.get_fw_update_available_srv = self.create_service(
+            Trigger,
+            "~/get_fw_update_available",
+            self.get_fw_update_available_callback,
+        )
+        self.is_fw_update_available = False
 
         self.startup_config_timer = self.create_timer(
             0.1,
@@ -92,6 +136,20 @@ class ParameterBridge(Node):
         self.get_logger().info(
             f"Parameter bridge initialized for {self.target_node} target node",
         )
+
+    def get_fw_update_available_callback(
+        self,
+        _request: Trigger.Request,
+        response: Trigger.Response,
+    ) -> Trigger.Response:
+        """Report whether a firmware update is available."""
+        response.success = self.is_fw_update_available
+        response.message = (
+            f"Newer firmware version available: {self.packaged_fw_version}"
+            if self.is_fw_update_available
+            else "Firmware up to date"
+        )
+        return response
 
     async def check_is_configured(self) -> None:
         """Reapply controller configuration when firmware reports it is unconfigured."""
@@ -111,6 +169,62 @@ class ParameterBridge(Node):
         """Apply firmware configuration."""
         await self.apply_controller_tf_frame_prefix()
         await self.apply_parameter_overrides()
+        await self.check_fw_update_available()
+
+    def _is_fw_outdated(self, curr_version: str) -> bool:
+        """Check if the given firmware version is older than the packaged version."""
+        current_parts = tuple(int(part) for part in curr_version.split("."))
+        packaged_parts = tuple(int(part) for part in self.packaged_fw_version.split("."))
+        return current_parts < packaged_parts
+
+    async def _get_curr_fw_version(self) -> str:
+        self.get_logger().info("Waiting for get_controller_info service to be available...")
+        while not self.controller_info_client.wait_for_service(timeout_sec=WAIT_TIMEOUT):
+            self.get_logger().info(
+                f"Service {self.controller_info_client.srv_name} not available yet, retrying...",
+            )
+        self.get_logger().info(
+            f"{self.controller_info_client.srv_name} service is available. "
+            "Checking for firmware update...",
+        )
+
+        request = GetControllerInfo.Request()
+        future = await self._call_with_retry(self.controller_info_client, request)
+
+        return future.result().firmware_version
+
+    def save_firmware_status(self, curr_fw_version: str) -> None:
+        """Save the current firmware status to the designated JSON file."""
+        status = {
+            "current_version": curr_fw_version,
+            "latest_version": self.packaged_fw_version,
+            "update_available": self.is_fw_update_available,
+        }
+        status_path = Path(self.firmware_status_path)
+
+        try:
+            status_path.parent.mkdir(parents=True, exist_ok=True)
+            status_path.write_text(
+                json.dumps(status, indent=2) + "\n",
+                encoding="utf-8",
+            )
+        except OSError as exc:
+            self.get_logger().error(
+                f"Failed to save firmware status to '{status_path}': {exc}",
+            )
+
+    async def check_fw_update_available(self) -> None:
+        """Check if a firmware update is available."""
+        curr_fw_version = await self._get_curr_fw_version()
+        self.is_fw_update_available = self._is_fw_outdated(curr_fw_version)
+
+        if self.is_fw_update_available:
+            self.get_logger().info(
+                f"Firmware update available: installed {curr_fw_version}, "
+                f"latest {self.packaged_fw_version}",
+            )
+
+        self.save_firmware_status(curr_fw_version)
 
     async def _should_configure(self) -> bool:
         """Determine if the controller firmware should be configured."""
@@ -211,7 +325,12 @@ class ParameterBridge(Node):
     async def _call_with_retry(
         self,
         client: Client,
-        request: ApplyTfFramePrefix.Request | GetParameters.Request | SetParameters.Request,
+        request: (
+            ApplyTfFramePrefix.Request
+            | GetControllerInfo.Request
+            | GetParameters.Request
+            | SetParameters.Request
+        ),
     ) -> Future:
         """Retry timed out async service calls until the future completes."""
         while True:
