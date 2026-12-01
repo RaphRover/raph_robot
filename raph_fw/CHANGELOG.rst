@@ -2,6 +2,16 @@
 Changelog for package raph_fw
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* feat: Add bootloader version 1.1.0 and firmware version 1.1.0 (`#29 <https://github.com/Rapha-Rover/rapha_robot/issues/29>`_)
+* feat: Add checking for firmware update (`#23 <https://github.com/Rapha-Rover/rapha_robot/issues/23>`_)
+* feat: Reapply parameters on controller reboot (`#28 <https://github.com/Rapha-Rover/rapha_robot/issues/28>`_)
+* feat: Add support for new flashing protocol (`#20 <https://github.com/Rapha-Rover/rapha_robot/issues/20>`_)
+* feat: Add parameter bridge (`#16 <https://github.com/Rapha-Rover/rapha_robot/issues/16>`_)
+* feat: Add hardware tests to raph_fw (`#15 <https://github.com/Rapha-Rover/rapha_robot/issues/15>`_)
+* Contributors: Błażej Sowa, Filip Szkudlarek, Jan Hernas
+
 1.1.2 (2026-06-12)
 ------------------
 
