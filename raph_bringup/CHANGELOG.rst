@@ -2,8 +2,8 @@
 Changelog for package raph_bringup
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+1.2.0 (2026-12-01)
+------------------
 * refactor: Make raph_oak more modular and extendable, add tf_frame_prefix parameter (`#22 <https://github.com/Rapha-Rover/rapha_robot/issues/22>`_)
 * feat: DepthAI v3 migration (`#19 <https://github.com/Rapha-Rover/rapha_robot/issues/19>`_)
 * feat: Replace rplidar driver (`#18 <https://github.com/Rapha-Rover/rapha_robot/issues/18>`_)

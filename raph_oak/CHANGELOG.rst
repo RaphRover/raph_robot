@@ -2,8 +2,8 @@
 Changelog for package raph_oak
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+1.2.0 (2026-12-01)
+------------------
 * feat: Support object detection models from Model Zoo, publish detection overlay (`#24 <https://github.com/Rapha-Rover/rapha_robot/issues/24>`_)
 * refactor: Take the still image camera info intrinsics from the frame
 * refactor: Take the camera info intrinsics of every image stream from the frame (`#27 <https://github.com/Rapha-Rover/rapha_robot/issues/27>`_)

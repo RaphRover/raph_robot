@@ -2,8 +2,8 @@
 Changelog for package raph_fw
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+1.2.0 (2026-12-01)
+------------------
 * feat: Add bootloader version 1.1.0 and firmware version 1.1.0 (`#29 <https://github.com/Rapha-Rover/rapha_robot/issues/29>`_)
 * feat: Add checking for firmware update (`#23 <https://github.com/Rapha-Rover/rapha_robot/issues/23>`_)
 * feat: Reapply parameters on controller reboot (`#28 <https://github.com/Rapha-Rover/rapha_robot/issues/28>`_)
