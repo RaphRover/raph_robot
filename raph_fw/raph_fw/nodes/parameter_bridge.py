@@ -18,6 +18,7 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
+import json
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
@@ -70,10 +71,9 @@ class ParameterBridge(Node):
 
         self.packaged_fw_version = get_firmware_version(packaged_fw_path)
 
-        # TODO maybe adjust the path and filename to better reflect what is actually stored there
         self.declare_parameter(
             "firmware_status_path",
-            "/var/lib/raph/firmware-status/status.json",
+            "/var/lib/raph/firmware-update/status.json",
             ParameterDescriptor(read_only=True),
         )
         self.declare_parameter(
@@ -193,10 +193,25 @@ class ParameterBridge(Node):
 
         return future.result().firmware_version
 
-    def save_firmware_status(self) -> None:
+    def save_firmware_status(self, curr_fw_version: str) -> None:
         """Save the current firmware status to the designated JSON file."""
-        # TODO save to json file for MOTD (self.firmware_status_path)
-        # TODO add logging if update is available or on save error
+        status = {
+            "current_version": curr_fw_version,
+            "latest_version": self.packaged_fw_version,
+            "update_available": self.is_fw_update_available,
+        }
+        status_path = Path(self.firmware_status_path)
+
+        try:
+            status_path.parent.mkdir(parents=True, exist_ok=True)
+            status_path.write_text(
+                json.dumps(status, indent=2) + "\n",
+                encoding="utf-8",
+            )
+        except OSError as exc:
+            self.get_logger().error(
+                f"Failed to save firmware status to '{status_path}': {exc}",
+            )
 
     async def check_fw_update_available(self) -> None:
         """Check if a firmware update is available."""
@@ -204,7 +219,12 @@ class ParameterBridge(Node):
         self.is_fw_update_available = self._is_fw_outdated(curr_fw_version)
 
         if self.is_fw_update_available:
-            self.save_firmware_status()
+            self.get_logger().info(
+                f"Firmware update available: installed {curr_fw_version}, "
+                f"latest {self.packaged_fw_version}",
+            )
+
+        self.save_firmware_status(curr_fw_version)
 
     async def _should_configure(self) -> bool:
         """Determine if the controller firmware should be configured."""
