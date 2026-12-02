@@ -21,10 +21,10 @@
 # THE SOFTWARE.
 
 import rclpy
-from raph_fw.nodes import ParameterBridge
+from raph_fw.nodes import ControllerBridge
 
 rclpy.init()
-node = ParameterBridge()
+node = ControllerBridge()
 
 try:
     rclpy.spin(node)

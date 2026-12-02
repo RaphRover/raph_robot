@@ -18,6 +18,6 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
-from .parameter_bridge import ParameterBridge
+from .controller_bridge import ControllerBridge
 
-__all__ = ["ParameterBridge"]
+__all__ = ["ControllerBridge"]
