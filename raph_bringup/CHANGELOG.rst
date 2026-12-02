@@ -2,8 +2,8 @@
 Changelog for package raph_bringup
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+1.2.1 (2026-12-02)
+------------------
 * fix: Avoid crashing when using non-release or custom firmware (`#30 <https://github.com/Rapha-Rover/rapha_robot/issues/30>`_)
 * Contributors: Jan Hernas
 
