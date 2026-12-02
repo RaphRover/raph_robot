@@ -2,6 +2,11 @@
 Changelog for package raph_fw
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* fix: Avoid crashing when using non-release or custom firmware (`#30 <https://github.com/Rapha-Rover/rapha_robot/issues/30>`_)
+* Contributors: Jan Hernas
+
 1.2.0 (2026-12-01)
 ------------------
 * feat: Add bootloader version 1.1.0 and firmware version 1.1.0 (`#29 <https://github.com/Rapha-Rover/rapha_robot/issues/29>`_)

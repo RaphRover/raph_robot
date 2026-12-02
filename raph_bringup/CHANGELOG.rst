@@ -2,6 +2,11 @@
 Changelog for package raph_bringup
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* fix: Avoid crashing when using non-release or custom firmware (`#30 <https://github.com/Rapha-Rover/rapha_robot/issues/30>`_)
+* Contributors: Jan Hernas
+
 1.2.0 (2026-12-01)
 ------------------
 * refactor: Make raph_oak more modular and extendable, add tf_frame_prefix parameter (`#22 <https://github.com/Rapha-Rover/rapha_robot/issues/22>`_)

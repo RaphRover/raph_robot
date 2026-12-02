@@ -2,6 +2,9 @@
 Changelog for package raph_oak
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+
 1.2.0 (2026-12-01)
 ------------------
 * feat: Support object detection models from Model Zoo, publish detection overlay (`#24 <https://github.com/Rapha-Rover/rapha_robot/issues/24>`_)
