@@ -19,6 +19,7 @@
 # THE SOFTWARE.
 
 import json
+import os
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
@@ -43,7 +44,7 @@ class ParameterBridge(Node):
     """Node that loads parameter overrides and forwards them to the controller node."""
 
     packaged_fw_version: str
-    firmware_status_path: str
+    firmware_status_path: Path
     target_node: str
     apply_tf_frame_prefix_client: Client
     get_parameters_client: Client
@@ -71,11 +72,9 @@ class ParameterBridge(Node):
 
         self.packaged_fw_version = get_firmware_version(packaged_fw_path)
 
-        self.declare_parameter(
-            "firmware_status_path",
-            "/var/lib/raph/firmware-update/status.json",
-            ParameterDescriptor(read_only=True),
-        )
+        ros_home = os.environ.get("ROS_HOME", "~/.ros")
+        self.firmware_status_path = Path(ros_home).expanduser() / "firmware-update" / "status.json"
+
         self.declare_parameter(
             "target_node_name",
             "controller",
@@ -88,7 +87,6 @@ class ParameterBridge(Node):
             ParameterDescriptor(read_only=True),
         )
 
-        self.firmware_status_path = self.get_parameter("firmware_status_path").value
         self.target_node = self.get_parameter("target_node_name").value.strip("/")
         self.service_cb_group = MutuallyExclusiveCallbackGroup()
         self.cancel_timer_cb_group = MutuallyExclusiveCallbackGroup()
@@ -205,7 +203,7 @@ class ParameterBridge(Node):
             "latest_version": self.packaged_fw_version,
             "update_available": self.is_fw_update_available,
         }
-        status_path = Path(self.firmware_status_path)
+        status_path = self.firmware_status_path
 
         try:
             status_path.parent.mkdir(parents=True, exist_ok=True)
