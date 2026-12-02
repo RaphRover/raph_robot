@@ -40,7 +40,7 @@ from raph_fw.versions import get_firmware_version
 WAIT_TIMEOUT = 2.0
 
 
-class ParameterBridge(Node):
+class ControllerBridge(Node):
     """Node that loads parameter overrides and forwards them to the controller node."""
 
     packaged_fw_version: str
@@ -60,8 +60,8 @@ class ParameterBridge(Node):
     cancel_timer_cb_group: MutuallyExclusiveCallbackGroup
 
     def __init__(self) -> None:
-        """Create and initialize the controller parameter bridge node."""
-        super().__init__("controller_parameter_bridge")
+        """Create and initialize the controller bridge node."""
+        super().__init__("controller_bridge")
 
         packaged_fw_path = (
             Path(get_package_share_directory("raph_fw"))
@@ -132,7 +132,7 @@ class ParameterBridge(Node):
         self.is_configured_timer = self.create_timer(5.0, self.check_is_configured)
 
         self.get_logger().info(
-            f"Parameter bridge initialized for {self.target_node} target node",
+            f"Bridge initialized for {self.target_node} target node",
         )
 
     def get_fw_update_available_callback(
