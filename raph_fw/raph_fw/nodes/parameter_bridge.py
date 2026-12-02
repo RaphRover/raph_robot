@@ -226,6 +226,8 @@ class ParameterBridge(Node):
                 f"Firmware update available: installed {curr_fw_version}, "
                 f"latest {self.packaged_fw_version}",
             )
+        else:
+            self.get_logger().info("No firmware update detected")
 
         self.save_firmware_status(curr_fw_version)
 
