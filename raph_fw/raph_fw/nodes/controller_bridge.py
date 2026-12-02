@@ -203,7 +203,7 @@ class ControllerBridge(Node):
             packaged_has_suffix,
         )
 
-    async def _fetch_curr_fw_version(self) -> None:
+    async def _fetch_curr_fw_version(self) -> str:
         """Fetch the current firmware version from the controller."""
         self.get_logger().info("Waiting for get_controller_info service to be available...")
         while not self.controller_info_client.wait_for_service(timeout_sec=WAIT_TIMEOUT):
@@ -218,7 +218,9 @@ class ControllerBridge(Node):
         request = GetControllerInfo.Request()
         future = await self._call_with_retry(self.controller_info_client, request)
 
-        self.current_fw_version = future.result().firmware_version
+        curr_fw_version = future.result().firmware_version
+        self.current_fw_version = curr_fw_version
+        return curr_fw_version
 
     def save_firmware_status(self, curr_fw_version: str) -> None:
         """Save the current firmware status to the designated JSON file."""
@@ -242,18 +244,18 @@ class ControllerBridge(Node):
 
     async def check_fw_update_available(self) -> None:
         """Check if a firmware update is available."""
-        await self._fetch_curr_fw_version()
-        self.is_fw_update_available = self._is_fw_outdated(self.current_fw_version)
+        curr_fw_version = await self._fetch_curr_fw_version()
+        self.is_fw_update_available = self._is_fw_outdated(curr_fw_version)
 
         if self.is_fw_update_available:
             self.get_logger().info(
-                f"Firmware update available: installed {self.current_fw_version}, "
+                f"Firmware update available: installed {curr_fw_version}, "
                 f"latest {self.packaged_fw_version}",
             )
         else:
             self.get_logger().info("No firmware update detected")
 
-        self.save_firmware_status(self.current_fw_version)
+        self.save_firmware_status(curr_fw_version)
 
     async def _should_configure(self) -> bool:
         """Determine if the controller firmware should be configured."""
