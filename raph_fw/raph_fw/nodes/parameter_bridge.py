@@ -172,10 +172,15 @@ class ParameterBridge(Node):
         await self.check_fw_update_available()
 
     def _is_fw_outdated(self, curr_version: str) -> bool:
-        """Check if the given firmware version is older than the packaged version."""
-        current_parts = tuple(int(part) for part in curr_version.split("."))
-        packaged_parts = tuple(int(part) for part in self.packaged_fw_version.split("."))
-        return current_parts < packaged_parts
+        """Check if firmware is older than packaged, treating suffixed builds as newer."""
+        current_version, _, current_suffix = curr_version.partition("-")
+        packaged_version, _, packaged_suffix = self.packaged_fw_version.partition("-")
+        current_parts = tuple(int(part) for part in current_version.split("."))
+        packaged_parts = tuple(int(part) for part in packaged_version.split("."))
+        return (current_parts, bool(current_suffix)) < (
+            packaged_parts,
+            bool(packaged_suffix),
+        )
 
     async def _get_curr_fw_version(self) -> str:
         self.get_logger().info("Waiting for get_controller_info service to be available...")
