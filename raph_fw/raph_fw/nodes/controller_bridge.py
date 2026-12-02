@@ -182,9 +182,8 @@ class ControllerBridge(Node):
                 "Skipping TF configuration: firmware 1.1.0 or newer is required.",
             )
             return
-        
-        await self.apply_controller_tf_frame_prefix()
 
+        await self.apply_controller_tf_frame_prefix()
 
     @staticmethod
     def _parse_firmware_version(firmware_version: str) -> tuple[tuple[int, ...], bool]:
