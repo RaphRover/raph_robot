@@ -303,7 +303,7 @@ class ControllerBridge(Node):
             return False
 
         if not response.success:
-            self.get_logger().error(f"Failed to apply TF frame prefix: {response.message}")
+            self.get_logger().error(f"Failed to apply TF frame prefix: {response.status_message}")
             return False
 
         self.get_logger().info(
