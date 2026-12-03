@@ -2,6 +2,11 @@
 Changelog for package raph_fw
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* fix: Make apply tf service require a specific fw version to be called (`#31 <https://github.com/Rapha-Rover/rapha_robot/issues/31>`_)
+* Contributors: Jan Hernas
+
 1.2.1 (2026-12-02)
 ------------------
 * fix: Avoid crashing when using non-release or custom firmware (`#30 <https://github.com/Rapha-Rover/rapha_robot/issues/30>`_)
