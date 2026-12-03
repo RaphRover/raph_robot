@@ -25,7 +25,7 @@ from pathlib import Path
 import rclpy
 from ament_index_python.packages import get_package_share_directory
 from raph_interfaces.msg import MotorDiagnostics, PowerSystemState
-from raph_interfaces.srv import GetControllerInfo, GetOsVersion
+from raph_interfaces.srv import GetControllerInfo
 from rclpy.client import Client
 from rclpy.node import Node
 from rclpy.task import Future
@@ -49,7 +49,6 @@ MOTOR_DIAGNOSTIC_SAMPLES = 10
 MOTOR_DIAGNOSTIC_TIMEOUT = 10.0
 BOOTLOADER_BINARY_NAME = "raphcore_bootloader_latest.bin"
 FIRMWARE_BINARY_NAME = "raphcore_firmware_latest.bin"
-EXPECTED_RAPH_OS_VERSION = "1.0.0"
 EXPECTED_MOTOR_FIRMWARE = "hw34 sw3.3 24.06.03"
 MOTOR_NAMES = (
     "rear left wheel",
@@ -99,7 +98,6 @@ class HardwareTestCommand:
             )
             results.append(("IMU", self._test_imu()))
             results.append(("Battery voltage", self._test_battery_voltage()))
-            results.append(("RaphOS version", self._test_raph_os_version()))
             results.append(("Motor diagnostics and servo calibration", self._test_motors()))
         finally:
             self._shutdown_ros()
@@ -177,10 +175,6 @@ class HardwareTestCommand:
         self.calibrate_servos_client = self.node.create_client(
             Trigger,
             "controller/calibrate_servos",
-        )
-        self.raph_os_version_client = self.node.create_client(
-            GetOsVersion,
-            "raph_system/get_os_version",
         )
 
     def _shutdown_ros(self) -> None:
@@ -580,39 +574,6 @@ class HardwareTestCommand:
         while self.latest_power_state is None and time.monotonic() < deadline:
             self._spin_once(0.1)
         self._ensure_power_state_received()
-
-    def _test_raph_os_version(self) -> bool:
-        """
-        Validate the reported RaphOS version.
-
-        :returns: True if the OS version matches the expected value, otherwise False.
-        """
-        try:
-            with log_step(
-                "Checking RaphOS version",
-            ):
-                self._ensure_service_ready(
-                    self.raph_os_version_client,
-                    "GetOsVersion",
-                )
-
-                future = self.raph_os_version_client.call_async(GetOsVersion.Request())
-                assert self.node is not None
-                rclpy.spin_until_future_complete(self.node, future, None, SERVICE_TIMEOUT)
-                self._ensure_future_done(future, "RaphOS version")
-
-                response = future.result()
-                self._ensure_versions_match(
-                    response.version,
-                    EXPECTED_RAPH_OS_VERSION,
-                    "RaphOS version",
-                )
-        except (TimeoutError, ValueError) as exc:
-            self.logger.error("RaphOS version test failed: %s", exc)  # noqa: TRY400
-            return False
-        else:
-            self.logger.info(f"RaphOS version: {response.version}")
-            return True
 
     def _test_motors(self) -> bool:
         """

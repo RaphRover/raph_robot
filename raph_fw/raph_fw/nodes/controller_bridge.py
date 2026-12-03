@@ -43,6 +43,7 @@ WAIT_TIMEOUT = 2.0
 class ControllerBridge(Node):
     """Node that loads parameter overrides and forwards them to the controller node."""
 
+    current_fw_version: str | None
     packaged_fw_version: str
     firmware_status_path: Path
     target_node: str
@@ -71,6 +72,7 @@ class ControllerBridge(Node):
         )
 
         self.packaged_fw_version = get_firmware_version(packaged_fw_path)
+        self.current_fw_version = None
 
         ros_home = os.environ.get("ROS_HOME", "~/.ros")
         self.firmware_status_path = Path(ros_home).expanduser() / "firmware-update" / "status.json"
@@ -116,7 +118,6 @@ class ControllerBridge(Node):
             callback_group=self.service_cb_group,
         )
         self.params_to_set: dict[str, Parameter] = self._parse_overrides_file()
-        self.params_to_set["is_configured"] = Parameter("is_configured", value=True)
 
         self.get_fw_update_available_srv = self.create_service(
             Trigger,
@@ -165,22 +166,50 @@ class ControllerBridge(Node):
 
     async def apply_firmware_config(self) -> None:
         """Apply firmware configuration."""
-        await self.apply_controller_tf_frame_prefix()
-        await self.apply_parameter_overrides()
         await self.check_fw_update_available()
+
+        enable_newer_fw_features = False
+
+        # With FW >=1.1.0, is_configure param and apply_tf_frame_prefix service exist
+        if self.current_fw_version is not None:
+            curr_fw_numeric_version, _ = self._parse_firmware_version(self.current_fw_version)
+            if curr_fw_numeric_version >= (1, 1, 0):
+                enable_newer_fw_features = True
+        else:
+            self.get_logger().warning(
+                "Current firmware version is unknown.",
+            )
+
+        if enable_newer_fw_features:
+            self.params_to_set["is_configured"] = Parameter("is_configured", value=True)
+            await self.apply_parameter_overrides()
+            await self.apply_controller_tf_frame_prefix()
+        else:
+            await self.apply_parameter_overrides()
+            self.get_logger().info(
+                "Skipping TF configuration: firmware 1.1.0 or newer is required.",
+            )
+
+    @staticmethod
+    def _parse_firmware_version(firmware_version: str) -> tuple[tuple[int, ...], bool]:
+        """Parse the numeric version and whether it has a non-empty suffix."""
+        numeric_version, _, suffix = firmware_version.partition("-")
+        version_parts = tuple(int(part) for part in numeric_version.split("."))
+        return version_parts, bool(suffix)
 
     def _is_fw_outdated(self, curr_version: str) -> bool:
         """Check if firmware is older than packaged, treating suffixed builds as newer."""
-        current_version, _, current_suffix = curr_version.partition("-")
-        packaged_version, _, packaged_suffix = self.packaged_fw_version.partition("-")
-        current_parts = tuple(int(part) for part in current_version.split("."))
-        packaged_parts = tuple(int(part) for part in packaged_version.split("."))
-        return (current_parts, bool(current_suffix)) < (
-            packaged_parts,
-            bool(packaged_suffix),
+        current_version, current_has_suffix = self._parse_firmware_version(curr_version)
+        packaged_version, packaged_has_suffix = self._parse_firmware_version(
+            self.packaged_fw_version,
+        )
+        return (current_version, current_has_suffix) < (
+            packaged_version,
+            packaged_has_suffix,
         )
 
-    async def _get_curr_fw_version(self) -> str:
+    async def _fetch_curr_fw_version(self) -> str:
+        """Fetch the current firmware version from the controller."""
         self.get_logger().info("Waiting for get_controller_info service to be available...")
         while not self.controller_info_client.wait_for_service(timeout_sec=WAIT_TIMEOUT):
             self.get_logger().info(
@@ -194,7 +223,9 @@ class ControllerBridge(Node):
         request = GetControllerInfo.Request()
         future = await self._call_with_retry(self.controller_info_client, request)
 
-        return future.result().firmware_version
+        curr_fw_version = future.result().firmware_version
+        self.current_fw_version = curr_fw_version
+        return curr_fw_version
 
     def save_firmware_status(self, curr_fw_version: str) -> None:
         """Save the current firmware status to the designated JSON file."""
@@ -218,7 +249,7 @@ class ControllerBridge(Node):
 
     async def check_fw_update_available(self) -> None:
         """Check if a firmware update is available."""
-        curr_fw_version = await self._get_curr_fw_version()
+        curr_fw_version = await self._fetch_curr_fw_version()
         self.is_fw_update_available = self._is_fw_outdated(curr_fw_version)
 
         if self.is_fw_update_available:
@@ -277,7 +308,7 @@ class ControllerBridge(Node):
             return False
 
         if not response.success:
-            self.get_logger().error(f"Failed to apply TF frame prefix: {response.message}")
+            self.get_logger().error(f"Failed to apply TF frame prefix: {response.status_message}")
             return False
 
         self.get_logger().info(
