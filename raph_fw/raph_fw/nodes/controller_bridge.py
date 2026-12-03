@@ -118,7 +118,6 @@ class ControllerBridge(Node):
             callback_group=self.service_cb_group,
         )
         self.params_to_set: dict[str, Parameter] = self._parse_overrides_file()
-        self.params_to_set["is_configured"] = Parameter("is_configured", value=True)
 
         self.get_fw_update_available_srv = self.create_service(
             Trigger,
@@ -168,22 +167,28 @@ class ControllerBridge(Node):
     async def apply_firmware_config(self) -> None:
         """Apply firmware configuration."""
         await self.check_fw_update_available()
-        await self.apply_parameter_overrides()
 
-        if self.current_fw_version is None:
+        enable_newer_fw_features = False
+
+        # With FW >=1.1.0, is_configure param and apply_tf_frame_prefix service exist
+        if self.current_fw_version is not None:
+            curr_fw_numeric_version, _ = self._parse_firmware_version(self.current_fw_version)
+            if curr_fw_numeric_version >= (1, 1, 0):
+                enable_newer_fw_features = True
+        else:
             self.get_logger().warning(
-                "Current firmware version is unknown. Skipping TF configuration.",
+                "Current firmware version is unknown.",
             )
-            return
 
-        curr_fw_numeric_version, _ = self._parse_firmware_version(self.current_fw_version)
-        if curr_fw_numeric_version < (1, 1, 0):
-            self.get_logger().warning(
+        if enable_newer_fw_features:
+            self.params_to_set["is_configured"] = Parameter("is_configured", value=True)
+            await self.apply_parameter_overrides()
+            await self.apply_controller_tf_frame_prefix()
+        else:
+            await self.apply_parameter_overrides()
+            self.get_logger().info(
                 "Skipping TF configuration: firmware 1.1.0 or newer is required.",
             )
-            return
-
-        await self.apply_controller_tf_frame_prefix()
 
     @staticmethod
     def _parse_firmware_version(firmware_version: str) -> tuple[tuple[int, ...], bool]:
