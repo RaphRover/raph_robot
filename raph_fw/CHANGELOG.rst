@@ -2,8 +2,8 @@
 Changelog for package raph_fw
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+1.2.2 (2026-12-03)
+------------------
 * fix: Make apply tf service require a specific fw version to be called (`#31 <https://github.com/Rapha-Rover/rapha_robot/issues/31>`_)
 * Contributors: Jan Hernas
 
