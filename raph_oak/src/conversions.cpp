@@ -34,6 +34,7 @@
 #include <opencv2/core/mat.hpp>
 #include <opencv2/core/matx.hpp>
 #include <opencv2/core/types.hpp>
+#include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 #include <optional>
 #include <string>
@@ -135,6 +136,33 @@ std::unique_ptr<sensor_msgs::msg::CompressedImage> to_ros_compressed_image(
   image->format = "jpeg";
   image->data.assign(data.getData().begin(), data.getData().end());
   return image;
+}
+
+std::unique_ptr<sensor_msgs::msg::CompressedImage> to_ros_compressed_image(
+  const sensor_msgs::msg::Image & image, int jpeg_quality)
+{
+  if (image.encoding != "bgr8" && image.encoding != "rgb8") {
+    return nullptr;
+  }
+
+  // cv::Mat has no read only view, the data is not modified
+  cv::Mat mat(
+    static_cast<int>(image.height), static_cast<int>(image.width), CV_8UC3,
+    const_cast<std::uint8_t *>(image.data.data()), image.step);
+  // The JPEG encoder of OpenCV expects BGR
+  if (image.encoding == "rgb8") {
+    cv::Mat bgr;
+    cv::cvtColor(mat, bgr, cv::ColorConversionCodes::COLOR_RGB2BGR);
+    mat = bgr;
+  }
+
+  auto compressed = std::make_unique<sensor_msgs::msg::CompressedImage>();
+  compressed->header = image.header;
+  compressed->format = "jpeg";
+  if (!cv::imencode(".jpg", mat, compressed->data, {cv::IMWRITE_JPEG_QUALITY, jpeg_quality})) {
+    return nullptr;
+  }
+  return compressed;
 }
 
 void draw_detections(

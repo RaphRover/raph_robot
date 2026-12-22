@@ -4,7 +4,7 @@ project(raph_oak)
 find_package(ament_cmake REQUIRED)
 find_package(depthai_v3 REQUIRED)
 find_package(generate_parameter_library REQUIRED)
-find_package(OpenCV REQUIRED COMPONENTS core imgproc)
+find_package(OpenCV REQUIRED COMPONENTS core imgcodecs imgproc)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
 find_package(sensor_msgs REQUIRED)
@@ -34,6 +34,7 @@ target_link_libraries(raph_oak
   ${vision_msgs_TARGETS}
   oak_wrapper_parameters
   opencv_core
+  opencv_imgcodecs
   opencv_imgproc
   depthai_v3::core
 )
@@ -94,6 +95,7 @@ if(BUILD_TESTING)
     ${sensor_msgs_TARGETS}
     ${vision_msgs_TARGETS}
     opencv_core
+    opencv_imgcodecs
     opencv_imgproc
     depthai_v3::core
   )

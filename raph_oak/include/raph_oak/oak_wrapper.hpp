@@ -100,6 +100,7 @@ private:
   std::shared_ptr<rclcpp::Publisher<sensor_msgs::msg::Image>> nn_segmentation_pub_;
   std::shared_ptr<rclcpp::Publisher<vision_msgs::msg::LabelInfo>> nn_label_info_pub_;
   std::shared_ptr<rclcpp::Publisher<sensor_msgs::msg::Image>> nn_overlay_pub_;
+  std::shared_ptr<rclcpp::Publisher<sensor_msgs::msg::CompressedImage>> nn_overlay_compressed_pub_;
   NnOverlay nn_overlay_;
 
   // ROS Services
@@ -172,6 +173,10 @@ private:
   void publish_segmentation(const std::shared_ptr<dai::ADatatype> & message);
   /// Hands the result to the overlay if someone subscribed to it
   void update_nn_overlay(NnResult result, std::int64_t sequence);
+  /// True if someone subscribed to the overlay or its compressed variant
+  bool nn_overlay_wanted() const;
+  /// Publishes the overlay on the topics that have subscribers
+  void publish_nn_overlay(std::unique_ptr<sensor_msgs::msg::Image> overlay);
   void capture_still(
     std_srvs::srv::Trigger::Request::SharedPtr request,
     std_srvs::srv::Trigger::Response::SharedPtr response);
