@@ -35,7 +35,7 @@ Names are relative to the node (`~/`).
 | `nn/classification` | vision_msgs/Classification | only with a classification model: the best 5 classes with their scores, best first |
 | `nn/segmentation`, `nn/segmentation/label_info` | Image (mono8), vision_msgs/LabelInfo | only with a segmentation model: the class index of every pixel (255 is the background) at the size of the model output, covering the same area as `nn/passthrough`, and the class names indexed by it (transient local). An instance segmentation model (a detection model with masks, e.g. YOLOv8-seg) publishes its mask here too, with the index of the detection in `nn/detections` of the same frame as the value, and no `label_info`. FastSAM has instance numbers that change from frame to frame |
 | `nn/passthrough`, `nn/passthrough/compressed`, `nn/passthrough/camera_info` | Image, CompressedImage, CameraInfo | only with `nn.enabled`: the frame the network ran on (letterboxed RGB), with the distortion of the RGB calibration |
-| `nn/overlay` | Image | only with `nn.enabled`: the result of the model (boxes, the best classes or the coloured segmentation mask) drawn on the passthrough frame by the host |
+| `nn/overlay`, `nn/overlay/compressed` | Image, CompressedImage | only with `nn.enabled`: the result of the model (boxes, the best classes or the coloured segmentation mask) drawn on the passthrough frame by the host. The compressed image is encoded on the host, with `rgb_compressed.jpeg_quality` |
 
 ## Services
 
@@ -169,7 +169,7 @@ The node checks the subscriber counts every 100 ms.
 | `*/image_raw/compressed`, `*/image_rect/compressed` | the encoder gate (and the compute gate) |
 | only `rgb`, `rgb_rect`, `left`, `right`, `left_rect` or `right_rect` `*/camera_info` | the encoder gate: camera info is published from the compressed stream, which is cheaper to transfer than the raw image |
 | `stereo/camera_info` | the depth gates, like `stereo/image_raw` |
-| `nn/detections`, `nn/classification`, `nn/segmentation`, `nn/overlay` or `nn/passthrough` | the `NN` gate, which lets the frames into the network (the overlay is drawn on the passthrough) |
+| `nn/detections`, `nn/classification`, `nn/segmentation`, `nn/overlay`, `nn/overlay/compressed` or `nn/passthrough` | the `NN` gate, which lets the frames into the network (the overlay is drawn on the passthrough) |
 | `nn/passthrough/compressed`, or only `nn/passthrough/camera_info` | the `NN` gate and the `NN_ENC` gate in front of the encoder |
 | `stereo/image_raw` or `points` | depth compute gate; the depth raw gate and/or the point cloud gate; the IR laser dot projector (if `ir_laser_dot_projector_lazy`) |
 | `imu/data_raw` | the IMU gate |

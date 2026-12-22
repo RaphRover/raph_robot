@@ -145,6 +145,7 @@ digraph raph_oak_pipeline {
     q_nn_passthrough          [label="nn_passthrough\n(network input)", style="rounded,filled,dashed"];
     q_nn_passthrough_compressed [label="nn_passthrough_compressed", style="rounded,filled,dashed"];
     nn_overlay [label="Overlay (host)\nresult drawn on the passthrough\n-> ~/nn/overlay", style="rounded,filled,dashed"];
+    nn_overlay_jpeg [label="JPEG encoder (host)\n-> ~/nn/overlay/compressed", style="rounded,filled,dashed"];
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -244,6 +245,7 @@ digraph raph_oak_pipeline {
   pointcloud_node -> q_pointcloud;
   q_nn             -> nn_overlay;
   q_nn_passthrough -> nn_overlay;
+  nn_overlay       -> nn_overlay_jpeg;
 
   // ---------------------------------------------------------------------------------------------
   // Optional: control edges. 23 targets make the graph noisy, uncomment to draw them.

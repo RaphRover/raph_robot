@@ -25,6 +25,10 @@
 #include <chrono>
 #include <cstdint>
 #include <cstring>
+#include <opencv2/core/mat.hpp>
+#include <opencv2/core/matx.hpp>
+#include <opencv2/core/types.hpp>
+#include <opencv2/imgcodecs.hpp>
 #include <string>
 #include <vector>
 
@@ -151,6 +155,41 @@ TEST(CompressedImageConversion, CopiesHeaderAndEncodedBytes)
   EXPECT_EQ(image->header, header);
   EXPECT_EQ(image->format, "jpeg");
   EXPECT_EQ(image->data, (std::vector<std::uint8_t>{0xff, 0xd8, 0xff, 0xd9}));
+}
+
+TEST(CompressedImageConversion, EncodesColorImagesKeepingTheChannelOrder)
+{
+  sensor_msgs::msg::Image image;
+  image.header.frame_id = "camera";
+  image.header.stamp.sec = 123;
+  image.width = 8;
+  image.height = 8;
+  image.step = 24;
+
+  // A red image in both channel orders
+  for (const std::string encoding : {"rgb8", "bgr8"}) {
+    SCOPED_TRACE(encoding);
+    image.encoding = encoding;
+    image.data.assign(192, 0);
+    for (std::size_t i = encoding == "rgb8" ? 0 : 2; i < image.data.size(); i += 3) {
+      image.data[i] = 255;
+    }
+
+    const auto compressed = to_ros_compressed_image(image, 90);
+    ASSERT_NE(compressed, nullptr);
+    EXPECT_EQ(compressed->header, image.header);
+    EXPECT_EQ(compressed->format, "jpeg");
+
+    const cv::Mat decoded = cv::imdecode(compressed->data, cv::IMREAD_COLOR);
+    ASSERT_EQ(decoded.size(), cv::Size(8, 8));
+    const auto pixel = decoded.at<cv::Vec3b>(4, 4);
+    EXPECT_LT(pixel[0], 10);
+    EXPECT_LT(pixel[1], 10);
+    EXPECT_GT(pixel[2], 245);
+  }
+
+  image.encoding = "mono8";
+  EXPECT_EQ(to_ros_compressed_image(image, 90), nullptr);
 }
 
 TEST(DetectionConversion, ScalesBoxesAndPreservesLabelsAndHeader)

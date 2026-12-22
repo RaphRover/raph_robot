@@ -195,6 +195,11 @@ void OakWrapper::create_nn_publishers(const PipelineDetails & details)
   if (!nn_overlay_pub_) {
     nn_overlay_pub_ = create_publisher<sensor_msgs::msg::Image>("~/nn/overlay", 1);
   }
+
+  if (!nn_overlay_compressed_pub_) {
+    nn_overlay_compressed_pub_ =
+      create_publisher<sensor_msgs::msg::CompressedImage>("~/nn/overlay/compressed", 1);
+  }
 }
 
 void OakWrapper::create_ros_services()
@@ -501,6 +506,9 @@ SubscriberCounts OakWrapper::count_subscribers() const
   if (nn_overlay_pub_) {
     counts.nn += nn_overlay_pub_->get_subscription_count();
   }
+  if (nn_overlay_compressed_pub_) {
+    counts.nn += nn_overlay_compressed_pub_->get_subscription_count();
+  }
   return counts;
 }
 
@@ -668,8 +676,7 @@ void OakWrapper::publish_image(
   // The raw gate of a stream with a compressed variant is only open for the raw image, except for
   // the passthrough, which comes out of the network that also runs for the detections and the
   // overlay. The overlay is drawn on the same image
-  const bool overlay_wanted = stream_id == ImageStreamId::NN_PASSTHROUGH && nn_overlay_pub_ &&
-                              nn_overlay_pub_->get_subscription_count() > 0;
+  const bool overlay_wanted = stream_id == ImageStreamId::NN_PASSTHROUGH && nn_overlay_wanted();
   if (
     spec.has_compressed() && publisher_set.image_pub->get_subscription_count() == 0 &&
     !overlay_wanted) {
@@ -689,7 +696,7 @@ void OakWrapper::publish_image(
 
   if (overlay_wanted) {
     if (auto overlay = nn_overlay_.set_image(*image, in_data->getSequenceNum())) {
-      nn_overlay_pub_->publish(std::move(overlay));
+      publish_nn_overlay(std::move(overlay));
     }
   }
 
@@ -772,10 +779,30 @@ void OakWrapper::publish_nn_result(NnKind kind, const std::shared_ptr<dai::AData
 
 void OakWrapper::update_nn_overlay(NnResult result, std::int64_t sequence)
 {
-  if (nn_overlay_pub_->get_subscription_count() == 0) {
+  if (!nn_overlay_wanted()) {
     return;
   }
   if (auto overlay = nn_overlay_.set_result(std::move(result), sequence)) {
+    publish_nn_overlay(std::move(overlay));
+  }
+}
+
+bool OakWrapper::nn_overlay_wanted() const
+{
+  // Both publishers are created together, see create_nn_publishers()
+  return nn_overlay_pub_ && (nn_overlay_pub_->get_subscription_count() > 0 ||
+                             nn_overlay_compressed_pub_->get_subscription_count() > 0);
+}
+
+void OakWrapper::publish_nn_overlay(std::unique_ptr<sensor_msgs::msg::Image> overlay)
+{
+  if (nn_overlay_compressed_pub_->get_subscription_count() > 0) {
+    const auto quality = static_cast<int>(params_.rgb_compressed.jpeg_quality);
+    if (auto compressed = to_ros_compressed_image(*overlay, quality)) {
+      nn_overlay_compressed_pub_->publish(std::move(compressed));
+    }
+  }
+  if (nn_overlay_pub_->get_subscription_count() > 0) {
     nn_overlay_pub_->publish(std::move(overlay));
   }
 }

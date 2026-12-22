@@ -50,8 +50,9 @@ struct SubscriberCounts
   std::array<ImageSubscriberCounts, kImageStreamCount> images{};
   std::size_t pointcloud{0};
   std::size_t imu{0};
-  /// Subscribers of ~/nn/detections and ~/nn/overlay, 0 when nn.enabled is false. The subscribers
-  /// of the passthrough topics are counted with the other image streams
+  /// Subscribers of the results of the network, including ~/nn/overlay and ~/nn/overlay/compressed,
+  /// 0 when nn.enabled is false. The subscribers of the passthrough topics are counted with the
+  /// other image streams
   std::size_t nn{0};
 };
 
