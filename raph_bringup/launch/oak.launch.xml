@@ -25,6 +25,17 @@
       <remap from="in" to="image_raw" />
       <remap from="out/compressedDepth" to="image_raw/compressedDepth" />
     </composable_node>
+    <composable_node namespace="oak/nn"
+      name="overlay_compressed_republisher"
+      pkg="image_transport"
+      plugin="image_transport::Republisher">
+      <extra_arg name="use_intra_process_comms" value="true" />
+      <param name="in_transport" value="raw" />
+      <param name="out_transport" value="compressed" />
+      <param name=".out.compressed.jpeg_quality" value="80" />
+      <remap from="in" to="overlay" />
+      <remap from="out/compressed" to="overlay/compressed" />
+    </composable_node>
   </node_container>
 
 </launch>
