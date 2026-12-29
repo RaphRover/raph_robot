@@ -4,19 +4,24 @@
     pkg="web_video_server"
     exec="web_video_server"
     respawn="true"
-    respawn_max_retries="5" />
+    respawn_max_retries="5">
+    <env name="ROS_SUPER_CLIENT" value="true" />
+  </node>
 
   <node name="rosbridge_server"
     pkg="rosbridge_server"
     exec="rosbridge_websocket"
     respawn="true"
-    respawn_max_retries="5" >
+    respawn_max_retries="5">
+    <env name="ROS_SUPER_CLIENT" value="true" />
   </node>
 
   <node name="rosapi"
     pkg="rosapi"
     exec="rosapi_node"
     respawn="true"
-    respawn_max_retries="5" />
+    respawn_max_retries="5">
+    <env name="ROS_SUPER_CLIENT" value="true" />
+  </node>
 
 </launch>
